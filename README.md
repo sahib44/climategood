@@ -1,42 +1,43 @@
 # Firsthand
 
-Search a candidate and see what they have **actually said, word for word**, about specific climate issues (starting with data centers), with a clip that starts at the moment they said it. **No score, no rating, no ranking.** Evidence, or "no statement found."
+**Who should pay for the grid upgrades a new data center needs?** Firsthand helps voters find what a candidate has said about questions like this and jump straight to the moment they said it.
 
-Built at the MTC hackathon, Climate Good track, sponsored by the Rutgers Office of Climate Action.
+We built and live-tested Firsthand during **MT-haCks**, an eight-hour hackathon at Rutgers. We competed in the Climate Good track sponsored by the Rutgers Office of Climate Action and won **Best Use of Browserbase** and **Design/UI/UX**.
 
-Read first: [AGENTS.md](AGENTS.md) (hard rules), [docs/PRODUCT.md](docs/PRODUCT.md), [docs/TASKS.md](docs/TASKS.md).
+## What voters see
 
-## Status
+Choose a candidate and an issue, such as electricity costs, clean power requirements, water use, or local approval for data centers. Firsthand shows matching statements in chronological order. Each result includes the exact words from the transcript, surrounding context, the date, the publisher, and a timestamped video link.
 
-**Scaffold.** It works end to end on **fictional** seed data in keyword (no-LLM) mode:
-- Backend: FastAPI with `/health`, `/candidates`, `/topics`, `/candidates/{id}/topics/{topic_id}`, `/verify`, and `/reports`.
-- Verifier: exact and near-exact matching, timestamp correction, and context, hardened for real captions ([Applause], `>>` speaker marks, fillers, numbers, HTML entities). A quote can never span two speakers. Tested.
-- Transcript fetch: `scripts/fetch_transcript.py` pulls YouTube creator captions, or parses a publisher's .vtt/.srt file. Tested, plus one live YouTube check.
-- Gemini proposer: written against `google-genai` but **not yet exercised against the live API**.
-- Frontend: a Vite + React stub that lists candidates with coverage counts.
-- Not done: the clip card UI and real data.
+Firsthand also shows how many videos and hours it searched. **“No statement found”** means the searchable material yielded no verified match. A candidate may have addressed the issue in a video without published captions or in a source we couldn't access. Firsthand leaves that question open and never scores or ranks candidates.
 
-## Run
+## How a statement reaches the screen
+
+1. **Find sources.** Browserbase and Playwright collect public video listings from permitted sources, including archived campaign sites. The ingestion process deduplicates videos and records completed and blocked listings so interrupted searches can resume.
+2. **Check the source.** A reviewer confirms the speaker, publisher, date, and venue. The pipeline uses published transcripts or captions. Videos without transcripts count toward coverage gaps.
+3. **Find relevant moments.** Gemini proposes passages, topics, and timestamps. A keyword search provides an offline fallback.
+4. **Verify the words.** Python checks each proposed passage against the transcript, corrects the timestamp, and retrieves nearby context. The displayed quote comes directly from the transcript. Proposals that fail verification are discarded.
+5. **Present the evidence.** A FastAPI backend serves verified statements and coverage data to a React and Vite frontend.
+
+The verifier checks whether the words appear in the transcript. Voters can use the linked clip to judge what the speaker meant.
+
+## What we learned about coverage
+
+In one ingestion snapshot covering six candidates, 26 videos were searchable and 51 more lacked transcripts. Three candidates had no searchable videos at all. Showing those gaps alongside results helps voters distinguish a sparse search record from a candidate's silence.
+
+## Run locally
+
+The hackathon team tested Firsthand live. For a reproducible local demo, the repository also includes fictional examples in `data/seed/`. Keyword mode requires no API key.
 
 Requires Python 3.11+ and Node 20+.
 
 ```bash
 cp .env.example .env
-```
-
-```bash
 python3 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt
-```
-
-```bash
 .venv/bin/python -m pytest
-```
-
-```bash
 .venv/bin/uvicorn main:app --reload --app-dir backend --port 8000
 ```
 
-In a second terminal:
+In a second terminal, from the repository root, start the frontend.
 
 ```bash
 cd frontend && npm install && npm run dev
@@ -48,22 +49,11 @@ Open http://localhost:5173. The API docs are at http://127.0.0.1:8000/docs.
 - `ONRECORD_MODE=keyword` (default): phrase matching. Works offline with no API key. This is the demo fallback.
 - `ONRECORD_MODE=llm`: Gemini **proposes** moments and code verifies them. Needs `GEMINI_API_KEY`. Falls back to keyword mode on any error.
 
-## Layout
+## Project documentation
 
-```
-AGENTS.md / CLAUDE.md   hard rules (identical, enforced by a test)
-backend/                FastAPI, pydantic models, verifier, keyword + LLM proposers
-config/topics.json      fixed criteria checklist
-data/seed/              FICTIONAL sample data
-docs/                   product, decisions, architecture, data format, sources, T&S, tasks, demo
-frontend/               Vite + React (plain JS)
-scripts/                transcript fetch (YouTube captions or .vtt/.srt files)
-tests/                  pytest
-```
-
-## Data
-
-Everything in `data/seed/` is **fictional**. Real candidates are added by hand from real public videos. Every displayed quote is checked by a person. See [docs/DATA_FORMAT.md](docs/DATA_FORMAT.md) and [docs/SOURCES.md](docs/SOURCES.md).
+- [Contributor rules](AGENTS.md), [product overview](docs/PRODUCT.md), and [tasks](docs/TASKS.md)
+- [Data format](docs/DATA_FORMAT.md) and [source guidelines](docs/SOURCES.md)
+- [Quote verifier](backend/verify.py) and [transcript retrieval](scripts/fetch_transcript.py)
 
 ## Report a problem
 
